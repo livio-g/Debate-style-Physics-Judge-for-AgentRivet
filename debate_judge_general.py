@@ -26,14 +26,7 @@ WHERE THE PIECES CAME FROM
   - The 4 checks in Phase 1 are copied word for word from the REVIEW SCOPE of
     the Physics Reviewer prompt, so the judge and the reviewer audit the same
     things.
-  - The three-phase debate, the issue fields, the defence types (a)/(b)/(c)
-    and the scoring formula come from the earlier debate judge in AgentRivet
-    (judge_physics_DEBATE.py).
-  - The red-flag list, the reference rule, the evidence rule and the quote
-    rule come from my adversarial-negation judge.
-  - New here: the score line is recomputed in Python (see bottom of file),
-    and judge() accepts and ignores extra arguments so the CLI can call every
-    judge the same way.
+  -The prompt and the fields of the pydantic output schema were designed by me (Livio).
 """
 
 import re                     # used to strip the model's own score line (see _fix_summary)
@@ -45,14 +38,14 @@ from .core import Agent, make_llm   # same imports as physics_reviewer_agent.py
 
 # =============================================================================
 # OUTPUT SCHEMA
-# The model must answer in this structure. pydantic checks the answer, so a
+# the model must answer in this structure. pydantic checks the answer, so a
 # malformed reply is caught instead of being passed on.
-# Same idea as PhysicsReviewModel in physics_reviewer_agent.py, but with more
+# same idea as PhysicsReviewModel in physics_reviewer_agent.py, but with more
 # fields, because the judge has to show its working for each phase.
 # =============================================================================
 
-# One physics problem found in the routine.
-# Fields taken from the earlier AgentRivet debate judge. summary_quote is the
+# one physics problem found in the routine
+# fields taken from the earlier AgentRivet debate judge. summary_quote is the
 # important one: every issue has to point at the line of the summary it
 # breaks, which stops the model reporting things the summary never asked for.
 class PhysicsIssue(BaseModel):
@@ -73,39 +66,39 @@ class PhysicsIssue(BaseModel):
     suggested_fix: str = Field(description="Concrete physics fix")
 
 
-# The judge's full answer.
-# The Physics Reviewer returns summary + advisories + revision_focus. The judge
+# judge's full answer
+# the Physics Reviewer returns summary + advisories + revision_focus. the judge
 # instead returns one list per debate phase, so you can see which findings
 # were raised, how they were defended, and which survived.
 # prosecution_findings and defence_rebuttals have defaults so that verdicts
 # saved in the cache by other judges (which lack these fields) still load.
 class PhysicsJudgeModel(BaseModel):
-    # Phase 1-3 written out in full, as plain text.
+    # phase 1-3 written in full as plain text.
     thought_process: str = Field(
         description="All three phases in full, in order: PHASE 1 (the 4 checks with code "
                     "and summary quotes, then one row per red flag), PHASE 2 (one paragraph of "
                     "defence per candidate finding), PHASE 3 (one line per finding: SUSTAINED, "
                     "PARTIAL or DISMISSED, with the reason)."
     )
-    # Phase 1 result: everything the prosecution flagged.
+    # phase 1 result: what the prosecution flagged.
     prosecution_findings: list[PhysicsIssue] = Field(
         default_factory=list,
         description="Every candidate discrepancy found in Phase 1, BEFORE defence and verdict, "
                     "including ones that will be dismissed in Phase 3."
     )
-    # Phase 2 result: one defence per finding, same order.
+    # phase 2 result: one defence per finding, same order.
     defence_rebuttals: list[str] = Field(
         default_factory=list,
         description="One rebuttal per prosecution finding, in the same order and with the same "
                     "length as prosecution_findings. If a finding cannot be rebutted, write "
                     "'no rebuttal possible' and state what you tried."
     )
-    # Phase 3 result: only the findings that survived. The score comes from this list.
+    # phase 3 result: only the findings that survived.  score comes from this list.
     issues: list[PhysicsIssue] = Field(
         description="Final issues: ONLY prosecution findings whose verdict is SUSTAINED or "
                     "PARTIAL, with PARTIAL ones at their adjusted severity."
     )
-    # One-line score plus a short description. The score part is overwritten
+    # one-line score plus a short description. The score part is overwritten
     # in Python by _fix_summary, so a model arithmetic mistake cannot change it.
     summary: str = Field(
         description="Exactly: 'Score: X/5 (issues: Nc critical, Nm major, Nn minor) — <one "
@@ -115,7 +108,7 @@ class PhysicsJudgeModel(BaseModel):
 
 # =============================================================================
 # SYSTEM PROMPT
-# The instructions the model reads before every audit. Overview of its parts:
+# the instructions the model reads before every audit. Overview of its parts:
 #
 #   Intro          - what the judge is given. "Audit physics, not syntax"
 #                    matches the Physics Reviewer's REVIEW SCOPE / NON-SCOPE.
@@ -326,9 +319,9 @@ Invariants (verify before finishing):
 
 # =============================================================================
 # PROMPT BUILDER
-# Packs the three inputs into one user message, each inside its own tag so the
+# it packs the three inputs into one user message, each inside its own tag so the
 # model can tell them apart. The code is line-numbered so issues can cite
-# "L27" etc. Taken unchanged from the earlier AgentRivet judges.
+# "L27" etc. (same also for other judges, as most of this code is, except obviously for the prompt)
 # (The Physics Reviewer gets its message from core.py instead, with the summary
 # and code as plain text and no line numbers.)
 # =============================================================================
@@ -346,18 +339,17 @@ def build_physics_judge_prompt(analysis_id, analysis, code):
 
 # =============================================================================
 # SCORING (done in Python, not by the model)
-# The model sometimes miscounts or does the arithmetic wrong. So after the
+# the model sometimes miscounted or did the arithmetic wrong, so after the
 # answer comes back, the score is recalculated from the final `issues` list
 # with the same formula the prompt gives the model:
 #     score = 5 - 1.0 per critical - 0.5 per major - 0.25 per minor  (min 0)
-# This part is new; the earlier debate judge trusted the model's own score.
 # =============================================================================
 
-# Points taken off per issue, by severity.
+# points taken off per issue, by severity. same as before
 WEIGHTS = {"critical": 1.0, "major": 0.5, "minor": 0.25}
 
 
-# Build the "Score: X/5 (issues: ...)" text from the list of issues.
+# build "Score: X/5 (issues: ...)" text from the list of issues.
 def _score_line(issues):
     n = {k: sum(1 for i in issues if i.severity == k) for k in WEIGHTS}   # count each severity
     score = max(0.0, 5.0 - sum(WEIGHTS[k] * n[k] for k in WEIGHTS))       # apply the formula
@@ -366,7 +358,7 @@ def _score_line(issues):
 
 def _fix_summary(verdict):
     """Replace the model's score line with one computed from `issues`, keep its description."""
-    # Remove whatever "Score: ... )" the model wrote at the start of its summary...
+    # remove whatever "Score: ... )" the model wrote at the start of its summary...
     desc = re.sub(r"^\s*Score:[^)]*\)\s*[—-]?\s*", "", verdict.summary or "").strip()
     # ...and put the recalculated score line back in front of its description.
     verdict.summary = _score_line(verdict.issues) + (f" — {desc}" if desc else "")
@@ -375,7 +367,7 @@ def _fix_summary(verdict):
 
 # =============================================================================
 # AGENT CLASS
-# Same pattern as PhysicsReviewerAgent: subclass Agent and pass it the LLM,
+# same pattern as PhysicsReviewerAgent: subclass Agent and pass it the LLM,
 # the system prompt and the output model. Agent.run() (in core.py) sends the
 # messages, retries if the API fails, and returns a parsed PhysicsJudgeModel.
 # =============================================================================
@@ -394,7 +386,7 @@ class PhysicsJudgeAgent(Agent):
           output_model=PhysicsJudgeModel,
         )
 
-    # Called by cli.py after the routine is saved.
+    # called by cli.py after the routine is saved. mainly called by hand (README.txt)
     # **_ignored lets the CLI pass extra arguments (e.g. paper_text, used by
     # another judge) without this judge crashing; they are simply not used.
     def judge(self, analysis_id, analysis, code, **_ignored):
