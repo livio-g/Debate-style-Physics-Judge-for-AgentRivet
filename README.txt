@@ -22,7 +22,7 @@ HOW A CALL WORKS
       4. returns the PhysicsJudgeModel
 
 
-THE CODE, PART BY PART
+THE CODE
 ----------------------
 
 PhysicsIssue  (pydantic model)
@@ -125,18 +125,6 @@ WHAT CAME FROM THE PHYSICS REVIEWER (physics_reviewer_agent.py)
     reviewer's message is built in core.py as plain text
   - runs once on the final routine and its output is not sent back to the
     Coder; the reviewer runs inside the review loop
-
-
-OTHER SOURCES
--------------
-  From AgentRivet's earlier debate judge (judge_physics_DEBATE.py): the three
-  phases, PhysicsIssue fields, defence types (a)/(b)/(c), the list of failing
-  defences, the scoring formula, and build_physics_judge_prompt().
-  From an earlier adversarial-negation judge: the 19 red flags and the
-  REFERENCE, EVIDENCE and QUOTES rules.
-  New in this version: Python-side score (_score_line, _fix_summary),
-  **_ignored in judge(), and default values on the new output fields.
-
 
 USAGE
 -----
